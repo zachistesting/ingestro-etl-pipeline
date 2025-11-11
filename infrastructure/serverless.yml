@@ -1,0 +1,33 @@
+service: ingestro-infrastructure
+
+provider:
+  name: aws
+  region: ${env:AWS_REGION, 'us-east-1'}
+  stage: ${opt:stage, 'local'}
+
+resources:
+  Resources:
+    IngestroBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
+
+  Outputs:
+    BucketName:
+      Value:
+        Ref: IngestroBucket
+      Export:
+        Name: ${self:service}-${self:provider.stage}-bucket
+
+custom:
+  localstack:
+    stages:
+      - local
+    endpoint: http://${env:LOCALSTACK_HOST, 'localhost'}:${env:LOCALSTACK_PORT, 4566}
+    autostart: false
+    # Speed optimizations for LocalStack
+    skipCacheInvalidation: true
+    skipEndpointValidation: true
+
+plugins:
+  - serverless-localstack

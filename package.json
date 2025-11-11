@@ -1,0 +1,61 @@
+{
+  "name": "ingestro-etl-pipeline",
+  "version": "1.0.0",
+  "description": "Case study for Ingestro Staff Engineer Position - Monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docker:up": "docker compose up -d postgres localstack adminer",
+    "docker:down": "docker compose down -v",
+    "docker:reset": "pnpm docker:down && pnpm docker:up",
+    "deploy:infra": "(cd infrastructure && rm -rf .serverless && aws cloudformation delete-stack --stack-name ingestro-infrastructure-local --endpoint-url http://localhost:4566 --region us-east-1 2>/dev/null || true && sleep 2 && npx serverless deploy --stage local)",
+    "deploy:processor": "(cd services/data-processor && rm -rf .serverless && aws cloudformation delete-stack --stack-name ingestro-data-processor-local --endpoint-url http://localhost:4566 --region us-east-1 2>/dev/null || true && sleep 2 && npx serverless deploy --stage local)",
+    "deploy:orchestrator": "(cd services/data-orchestrator && rm -rf .serverless && aws cloudformation delete-stack --stack-name ingestro-data-orchestrator-local --endpoint-url http://localhost:4566 --region us-east-1 2>/dev/null || true && sleep 2 && npx serverless deploy --stage local)",
+    "setup:s3-trigger": "bash scripts/setup-s3-trigger.sh",
+    "deploy:local": "pnpm install && pnpm docker:reset && pnpm deploy:infra && pnpm deploy:processor && pnpm deploy:orchestrator && sleep 10 && pnpm setup:s3-trigger",
+    "dev:api": "cd services/api && pnpm dev",
+    "dev": "pnpm deploy:local && pnpm dev:api",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "test:watch": "pnpm -r test:watch",
+    "test:ui": "pnpm -r test:ui",
+    "lint": "pnpm -r lint",
+    "lint:fix": "pnpm -r lint:fix",
+    "format": "pnpm -r format",
+    "generate:data": "node scripts/upload-data/generate-test-data.js",
+    "upload:test": "bash scripts/upload-data/generate-and-upload.sh",
+    "upload:test:monitor": "ENABLE_MONITORING=true bash scripts/upload-data/generate-and-upload.sh",
+    "upload:file": "bash scripts/upload-data/test-upload.sh",
+    "upload:status": "bash scripts/upload-data/test-status.sh",
+    "monitor": "bash scripts/monitor-execution.sh",
+    "monitor:orchestrator": "bash scripts/monitor-orchestrator.sh",
+    "check:sfn": "bash scripts/check-sfn.sh",
+    "tail:sfn": "bash scripts/tail-sfn.sh",
+    "trigger:data": "bash scripts/trigger-data-trigger.sh",
+    "sqs:send": "bash scripts/send-test-messages.sh",
+    "sqs:purge": "bash scripts/purge-queue.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shisuki/Ingestro-ETL-Pipeline.git"
+  },
+  "keywords": [
+    "fastify",
+    "typescript",
+    "etl",
+    "aws",
+    "monorepo",
+    "pnpm"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@faker-js/faker": "^10.1.0",
+    "typescript": "^5.7.2",
+    "vitest": "^4.0.7"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  }
+}

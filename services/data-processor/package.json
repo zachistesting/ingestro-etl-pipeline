@@ -1,0 +1,39 @@
+{
+  "name": "@ingestro/data-processor",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "serverless deploy --stage local --watch",
+    "deploy": "serverless deploy --stage local",
+    "deploy:local": "serverless deploy --stage local",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write ."
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.926.0",
+    "@aws-sdk/client-sqs": "^3.714.0",
+    "@ingestro/aws": "workspace:*",
+    "@ingestro/config": "workspace:*",
+    "@ingestro/logger": "workspace:*",
+    "csv-parse": "^6.1.0",
+    "postgres": "^3.4.5",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.145",
+    "@types/node": "^24.10.0",
+    "serverless": "^3.38.0",
+    "serverless-dotenv-plugin": "^6.0.0",
+    "serverless-localstack": "^1.2.0",
+    "serverless-webpack": "^5.13.0",
+    "ts-loader": "^9.5.1",
+    "typescript": "^5.7.2",
+    "webpack": "^5.95.0"
+  }
+}

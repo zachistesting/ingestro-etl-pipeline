@@ -1,0 +1,205 @@
+service: ingestro-data-orchestrator
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: ${env:AWS_REGION, 'us-east-1'}
+  stage: ${opt:stage, 'local'}
+  environment:
+    STEP_FUNCTION_ARN:
+      Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+    SQS_QUEUE_URL: ${env:SQS_QUEUE_URL, 'http://sqs.us-east-1.localhost.localstack.cloud:4566/000000000000/ingestro-data-processor-local-file-chunk-processing-queue'}
+    S3_BUCKET_NAME: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
+    AWS_ENDPOINT: ${env:LAMBDA_AWS_ENDPOINT, 'http://ingestro-localstack:4566'}
+    AWS_REGION: ${env:AWS_REGION, 'us-east-1'}
+    AWS_ACCESS_KEY_ID: ${env:AWS_ACCESS_KEY_ID, 'test'}
+    AWS_SECRET_ACCESS_KEY: ${env:AWS_SECRET_ACCESS_KEY, 'test'}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - states:StartExecution
+          Resource:
+            - Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+        - Effect: Allow
+          Action:
+            - sqs:SendMessage
+            - sqs:SendMessageBatch
+          Resource:
+            - Fn::ImportValue: ingestro-data-processor-${self:provider.stage}-FileChunkProcessingQueueArn
+
+functions:
+  dataTrigger:
+    handler: src/handlers/dataTrigger/index.handler
+    events:
+      - s3:
+          bucket: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
+          event: s3:ObjectCreated:*
+          rules:
+            - prefix: uploads/
+          existing: true
+
+  fileChunkEnqueuer:
+    handler: src/handlers/fileChunkEnqueuer/index.handler
+
+stepFunctions:
+  stateMachines:
+    dataProcessingWorkflow:
+      name: ${self:service}-${self:provider.stage}-workflow
+      role: { Fn::GetAtt: [StepFunctionsExecutionRole, Arn] }
+      definition:
+        Comment: "Orchestrates large file processing via SFN Distributed Map"
+        StartAt: RouteByFileType
+        States:
+          RouteByFileType:
+            Type: Choice
+            Choices:
+              - Variable: "$.fileType"
+                StringEquals: "csv"
+                Next: ProcessCsvMap
+              - Variable: "$.fileType"
+                StringEquals: "json"
+                Next: ProcessJsonMap
+            Default: FailState
+
+          ProcessCsvMap:
+            Type: Map
+            InputPath: "$"
+            MaxConcurrency: 50
+            # ItemBatcher:
+            #   MaxItemsPerBatch: 1000
+            ItemReader:
+              Resource: "arn:aws:states:::s3:getObject"
+              ReaderConfig:
+                InputType: "CSV"
+                CSVHeaderLocation: "FIRST_ROW"
+              Parameters:
+                Bucket.$: "$.s3Bucket"
+                Key.$: "$.s3Key"
+            ItemProcessor:
+              ProcessorConfig:
+                Mode: DISTRIBUTED
+                ExecutionType: STANDARD
+              StartAt: InvokeChunkEnqueuer
+              States:
+                InvokeChunkEnqueuer:
+                  Type: Task
+                  Resource: "arn:aws:states:::lambda:invoke"
+                  Parameters:
+                    FunctionName:
+                      Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
+                    Payload:
+                      customerId.$: "$$.Execution.Input.customerId"
+                      s3Key.$: "$$.Execution.Input.s3Key"
+                      records.$: "$"
+                  End: true
+            Next: SuccessState
+
+          ProcessJsonMap:
+            Type: Map
+            InputPath: "$"
+            MaxConcurrency: 50
+            # ItemBatcher:
+            #   MaxItemsPerBatch: 1000
+            ItemReader:
+              Resource: "arn:aws:states:::s3:getObject"
+              ReaderConfig:
+                InputType: "JSON"
+              Parameters:
+                Bucket.$: "$.s3Bucket"
+                Key.$: "$.s3Key"
+            ItemProcessor:
+              ProcessorConfig:
+                Mode: DISTRIBUTED
+                ExecutionType: STANDARD
+              StartAt: InvokeChunkEnqueuer
+              States:
+                InvokeChunkEnqueuer:
+                  Type: Task
+                  Resource: "arn:aws:states:::lambda:invoke"
+                  Parameters:
+                    FunctionName:
+                      Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
+                    Payload:
+                      customerId.$: "$$.Execution.Input.customerId"
+                      s3Key.$: "$$.Execution.Input.s3Key"
+                      records.$: "$"
+                  End: true
+            Next: SuccessState
+
+          SuccessState:
+            Type: Succeed
+          FailState:
+            Type: Fail
+            Cause: "Unsupported fileType or routing failure"
+
+resources:
+  Resources:
+    StepFunctionsExecutionRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: states.amazonaws.com
+              Action: sts:AssumeRole
+        Policies:
+          - PolicyName: ReadS3ObjectPolicy
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource: "arn:aws:s3:::${env:S3_BUCKET_NAME, 'ingestro-bucket'}/*"
+          - PolicyName: InvokeChunkEnqueuerPolicy
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: lambda:InvokeFunction
+                  Resource:
+                    Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
+          - PolicyName: DistributedMapExecutionPolicy
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - states:StartExecution
+                    - states:DescribeExecution
+                    - states:StopExecution
+                    - states:RedriveExecution
+                  Resource: "arn:aws:states:${aws:region}:${aws:accountId}:stateMachine:*"
+                - Effect: Allow
+                  Action: events:PutTargets
+                  Resource: "arn:aws:events:${aws:region}:${aws:accountId}:rule/StepFunctionsGetEventFor*"
+
+  Outputs:
+    StateMachineArn:
+      Value:
+        Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+      Export:
+        Name: ${self:service}-${self:provider.stage}-state-machine-arn
+
+custom:
+  webpack:
+    webpackConfig: webpack.config.cjs
+    includeModules: false
+  dotenv:
+    path: ../../.env
+  localstack:
+    stages:
+      - local
+    endpoint: http://${env:LOCALSTACK_HOST, 'localhost'}:${env:LOCALSTACK_PORT, 4566}
+    autostart: false
+    skipCacheInvalidation: true
+    skipEndpointValidation: true
+
+plugins:
+  - serverless-dotenv-plugin
+  - serverless-webpack
+  - serverless-step-functions
+  - serverless-localstack
