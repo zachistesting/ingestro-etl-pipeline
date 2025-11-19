@@ -12,7 +12,7 @@ vi.mock("postgres", () => {
     (strings: TemplateStringsArray, ...values: unknown[]): unknown;
     unsafe: (query: string, params: unknown[]) => unknown;
   };
-  mockPostgres.unsafe = mockPostgres;
+  mockPostgres.unsafe = mockPostgres as any;
   return {
     default: vi.fn(() => mockPostgres),
   };

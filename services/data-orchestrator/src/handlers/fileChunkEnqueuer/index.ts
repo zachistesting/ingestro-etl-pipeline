@@ -6,23 +6,44 @@ import type { Handler } from "aws-lambda";
 const logger = createLogger("data-orchestrator:enqueuer");
 
 interface EnqueuerEvent {
-  customerId: string;
+  customerId?: string;
   s3Key?: string;
-  records: Record<string, unknown>[];
+  records?: Record<string, unknown>[];
+  // Distributed Map with BatchInput structure
+  BatchInput?: {
+    customerId: string;
+    s3Key: string;
+  };
+  Items?: Record<string, unknown>[];
 }
 
-const SQS_BATCH_SIZE = 10;
+const RECORDS_PER_MESSAGE = 10;
+const MESSAGES_PER_BATCH = 10;
 
 export const handler: Handler<EnqueuerEvent> = async (event) => {
-  const { customerId, s3Key, records } = event;
   const queueUrl = process.env.SQS_QUEUE_URL;
 
   if (!queueUrl) {
     throw new Error("SQS_QUEUE_URL environment variable is required");
   }
 
-  // Step Functions Distributed Map always sends arrays, but defensive check for safety
-  const recordsArray = Array.isArray(records) ? records : [records];
+  // Normalize input from Distributed Map (BatchInput) or direct invocation
+  let customerId = event.customerId;
+  let s3Key = event.s3Key;
+  let records = event.records;
+
+  if (event.BatchInput && event.Items) {
+    customerId = event.BatchInput.customerId;
+    s3Key = event.BatchInput.s3Key;
+    records = event.Items;
+  }
+
+  if (!customerId) {
+    logger.error({ event }, "Missing customerId in event");
+    throw new Error("customerId is required");
+  }
+
+  const recordsArray = Array.isArray(records) ? records : records ? [records] : [];
   const eventLogger = logger.child({ customerId, recordCount: recordsArray.length });
 
   if (recordsArray.length === 0) {
@@ -32,43 +53,43 @@ export const handler: Handler<EnqueuerEvent> = async (event) => {
 
   try {
     const sqsClient = createSQSClient();
+    const messages: Array<{ Id: string; MessageBody: string }> = [];
 
-    // Create message batches (SQS limit: 10 messages per batch)
-    const messageBatches: Array<{ Id: string; MessageBody: string }[]> = [];
-    for (let i = 0; i < recordsArray.length; i += SQS_BATCH_SIZE) {
-      const batch = recordsArray.slice(i, i + SQS_BATCH_SIZE);
-      const messages = batch.map((record, index) => ({
-        Id: `${i + index}`,
+    for (let i = 0; i < recordsArray.length; i += RECORDS_PER_MESSAGE) {
+      const batch = recordsArray.slice(i, i + RECORDS_PER_MESSAGE);
+      messages.push({
+        Id: `${messages.length}`,
         MessageBody: JSON.stringify({
-          records: [record],
-          metadata: {
-            customerId,
-            s3Key,
-          },
+          records: batch,
+          metadata: { customerId, s3Key },
         }),
-      }));
-      messageBatches.push(messages);
+      });
     }
 
-    eventLogger.info({ batchCount: messageBatches.length }, "Sending batches to SQS");
+    eventLogger.info(
+      { messageCount: messages.length, recordCount: recordsArray.length },
+      "Sending batches to SQS",
+    );
 
-    // Send all batches
-    await Promise.all(
-      messageBatches.map((batch) =>
+    const sendPromises = [];
+    for (let i = 0; i < messages.length; i += MESSAGES_PER_BATCH) {
+      const batch = messages.slice(i, i + MESSAGES_PER_BATCH);
+      sendPromises.push(
         sqsClient.send(
           new SendMessageBatchCommand({
             QueueUrl: queueUrl,
             Entries: batch,
           }),
         ),
-      ),
-    );
+      );
+    }
+    await Promise.all(sendPromises);
 
     eventLogger.info("Successfully enqueued all batches to SQS");
 
     return {
       success: true,
-      messageCount: recordsArray.length,
+      messageCount: messages.length,
       recordCount: recordsArray.length,
     };
   } catch (error) {

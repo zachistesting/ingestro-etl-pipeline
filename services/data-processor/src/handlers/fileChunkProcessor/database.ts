@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { getPostgresConfig } from "@ingestro/config";
 import { createLogger } from "@ingestro/logger";
+import { createHash } from "node:crypto";
 import createPostgres from "postgres";
 import { normalizeDates } from "./dateNormalizer";
 import { trimStrings } from "./stringNormalizer";
@@ -9,6 +9,7 @@ const logger = createLogger("data-processor:database");
 
 const postgres = createPostgres({
   ...getPostgresConfig(),
+  ssl: { rejectUnauthorized: false },
   max: 2,
   idle_timeout: 5,
   connect_timeout: 2,
@@ -54,7 +55,7 @@ export async function insertRecords(
         preparedRecords.map((r) => ({
           customer_id: r.customer_id,
           content_hash: r.content_hash,
-          record_data: r.record_data,
+          record_data: r.record_data as any,
           s3_key: r.s3_key,
         })),
         "customer_id",
@@ -96,7 +97,7 @@ export async function insertBadRecords(
 
   const preparedRecords = records.map(({ record, error, errorType }) => ({
     customer_id: finalCustomerId,
-    record_data: record,
+    record_data: record as any,
     error_message: error,
     error_type: errorType,
     s3_key: s3Key || null,

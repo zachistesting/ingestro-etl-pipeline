@@ -25,7 +25,7 @@ Generates test data using the data generator and then uploads it:
 
 **Examples:**
 ```bash
-# Default: 1000 rows CSV, uses default customer: test-customer-123
+# Default: 100 rows CSV, uses default customer: test-customer-123
 ./generate-and-upload.sh
 
 # With customer ID
@@ -101,7 +101,7 @@ Checks the status of an existing upload.
 ### Using pnpm commands (recommended):
 
 ```bash
-# Generate data and upload (default: 1000 rows CSV, uses default customer: test-customer-123)
+# Generate data and upload (default: 100 rows CSV, uses default customer: test-customer-123)
 pnpm upload:test
 
 # Generate and upload with customer ID
@@ -113,8 +113,8 @@ pnpm upload:test customer-123 --size 10 --format json
 pnpm upload:test customer-123 --rows 10000 --format csv --output custom-file.csv
 
 # Quick shortcuts for common formats (uses default customer: test-customer-123)
-pnpm upload:test:csv    # Generate 1000 rows CSV and upload
-pnpm upload:test:json  # Generate 1000 rows JSON and upload
+pnpm upload:test:csv    # Generate 100 rows CSV and upload
+pnpm upload:test:json  # Generate 100 rows JSON and upload
 
 # Upload an existing file (without generating)
 pnpm upload:test:file <file_path> [customer_id] [content_type]

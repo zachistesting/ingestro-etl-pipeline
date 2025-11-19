@@ -4,7 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { EnvConfig } from "@ingestro/config";
 import { getLoggerConfig } from "@ingestro/logger";
 import fastify, { type FastifyInstance } from "fastify";
-import { postgres } from "./database.js";
+import { initializeDatabase } from "./database.js";
 import routes from "./routes/index.js";
 
 export async function buildApp(config: EnvConfig): Promise<FastifyInstance> {
@@ -41,6 +41,8 @@ export async function buildApp(config: EnvConfig): Promise<FastifyInstance> {
   });
 
   // Decorate app with postgres connection (using postgres library)
+  // Initialize database connection after config is loaded
+  const postgres = initializeDatabase();
   app.decorate("pg", postgres);
 
   await app.register(routes);

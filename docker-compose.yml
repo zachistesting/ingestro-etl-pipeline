@@ -40,6 +40,8 @@ services:
       GATEWAY_LISTEN: 0.0.0.0:${LOCALSTACK_PORT:-4566}
       # Lambda container lifecycle: 0 = remove immediately after execution (no warm starts)
       LAMBDA_KEEPALIVE_MS: ${LAMBDA_KEEPALIVE_MS:-0}
+      # Increase Lambda startup timeout to 60 seconds
+      LAMBDA_RUNTIME_ENVIRONMENT_TIMEOUT: ${LAMBDA_RUNTIME_ENVIRONMENT_TIMEOUT:-60}
     ports:
       - "${LOCALSTACK_PORT:-4566}:4566"
     volumes:

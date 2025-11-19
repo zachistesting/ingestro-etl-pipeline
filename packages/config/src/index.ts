@@ -14,8 +14,8 @@ export type PostgresConfig = {
 
 export type AWSConfig = {
   region: string;
-  endpoint: string;
-  credentials: {
+  endpoint?: string;
+  credentials?: {
     accessKeyId: string;
     secretAccessKey: string;
   };
@@ -23,16 +23,30 @@ export type AWSConfig = {
 
 export function getAWSConfig(): AWSConfig {
   const config = getConfig();
-  // Prefer AWS_ENDPOINT_URL (provided by LocalStack) over AWS_ENDPOINT
-  const endpoint = process.env.AWS_ENDPOINT_URL || config.AWS_ENDPOINT;
-  return {
+
+  const stage = process.env.STAGE || "local";
+  const endpoint =
+    stage === "local" ? process.env.AWS_ENDPOINT_URL || config.AWS_ENDPOINT : config.AWS_ENDPOINT;
+
+  const awsConfig: AWSConfig = {
     region: config.AWS_REGION,
-    endpoint,
-    credentials: {
+  };
+
+  if (endpoint) {
+    awsConfig.endpoint = endpoint;
+  }
+
+  // Only use explicit credentials for local stage (LocalStack), and never in Lambda
+  // Lambda functions should always use IAM roles for authentication
+  const isLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME;
+  if (!isLambda && stage === "local" && config.AWS_ACCESS_KEY_ID && config.AWS_SECRET_ACCESS_KEY) {
+    awsConfig.credentials = {
       accessKeyId: config.AWS_ACCESS_KEY_ID,
       secretAccessKey: config.AWS_SECRET_ACCESS_KEY,
-    },
-  };
+    };
+  }
+
+  return awsConfig;
 }
 
 export function getPostgresConfig(): PostgresConfig {

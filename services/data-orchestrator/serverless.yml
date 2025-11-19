@@ -3,38 +3,38 @@ service: ingestro-data-orchestrator
 provider:
   name: aws
   runtime: nodejs20.x
-  region: ${env:AWS_REGION, 'eu-central-1'}
+  region: ${self:custom.region.${self:provider.stage}, 'eu-central-1'}
   stage: ${opt:stage, 'local'}
+  profile: ${env:AWS_PROFILE, ''}
   environment:
-    STEP_FUNCTION_ARN:
-      Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
-    SQS_QUEUE_URL: ${env:SQS_QUEUE_URL, 'http://sqs.eu-central-1.localhost.localstack.cloud:4566/000000000000/ingestro-data-processor-local-file-chunk-processing-queue'}
-    S3_BUCKET_NAME: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
-    AWS_ENDPOINT: ${env:LAMBDA_AWS_ENDPOINT, 'http://ingestro-localstack:4566'}
-    AWS_REGION: ${env:AWS_REGION, 'eu-central-1'}
-    AWS_ACCESS_KEY_ID: ${env:AWS_ACCESS_KEY_ID, 'test'}
-    AWS_SECRET_ACCESS_KEY: ${env:AWS_SECRET_ACCESS_KEY, 'test'}
+    STEP_FUNCTION_ARN: ${self:custom.stepFunctionArn.${self:provider.stage}}
+    SQS_QUEUE_URL: ${self:custom.sqsQueueUrl.${self:provider.stage}}
+    S3_BUCKET_NAME: ${self:custom.bucketName.${self:provider.stage}}
+    AWS_ENDPOINT: ${self:custom.awsEndpoint.${self:provider.stage}}
   iam:
     role:
+      name: ${self:service}-${self:provider.stage}-lambda-execution-role
+      managedPolicies:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       statements:
         - Effect: Allow
           Action:
             - states:StartExecution
           Resource:
-            - Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+            ${self:custom.stepFunctionResource.${self:provider.stage}}
         - Effect: Allow
           Action:
             - sqs:SendMessage
             - sqs:SendMessageBatch
           Resource:
-            - Fn::ImportValue: ingestro-data-processor-${self:provider.stage}-FileChunkProcessingQueueArn
+            ${self:custom.sqsQueueResource.${self:provider.stage}}
 
 functions:
   dataTrigger:
     handler: src/handlers/dataTrigger/index.handler
     events:
       - s3:
-          bucket: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
+          bucket: ${self:custom.bucketName.${self:provider.stage}}
           event: s3:ObjectCreated:*
           rules:
             - prefix: uploads/
@@ -66,9 +66,9 @@ stepFunctions:
           ProcessCsvMap:
             Type: Map
             InputPath: "$"
-            MaxConcurrency: 50
-            # ItemBatcher:
-            #   MaxItemsPerBatch: 1000
+            MaxConcurrency: ${self:custom.maxConcurrency.${self:provider.stage}, 5}
+            ToleratedFailurePercentage: 10
+            ItemBatcher: ${self:custom.itemBatcher.${self:provider.stage}}
             ItemReader:
               Resource: "arn:aws:states:::s3:getObject"
               ReaderConfig:
@@ -81,27 +81,32 @@ stepFunctions:
               ProcessorConfig:
                 Mode: DISTRIBUTED
                 ExecutionType: STANDARD
-              StartAt: InvokeChunkEnqueuer
+              StartAt: InvokeChunkEnqueuerCsv
               States:
-                InvokeChunkEnqueuer:
+                InvokeChunkEnqueuerCsv:
                   Type: Task
                   Resource: "arn:aws:states:::lambda:invoke"
                   Parameters:
-                    FunctionName:
-                      Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
-                    Payload:
-                      customerId.$: "$$.Execution.Input.customerId"
-                      s3Key.$: "$$.Execution.Input.s3Key"
-                      records.$: "$"
+                    FunctionName: "arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer"
+                    Payload.$: "$"
+                  Retry:
+                    - ErrorEquals:
+                        - Lambda.ServiceException
+                        - Lambda.AWSLambdaException
+                        - Lambda.SdkClientException
+                        - Lambda.ClientExecutionTimeoutException
+                      IntervalSeconds: 2
+                      MaxAttempts: 3
+                      BackoffRate: 2
                   End: true
             Next: SuccessState
 
           ProcessJsonMap:
             Type: Map
             InputPath: "$"
-            MaxConcurrency: 50
-            # ItemBatcher:
-            #   MaxItemsPerBatch: 1000
+            MaxConcurrency: ${self:custom.maxConcurrency.${self:provider.stage}, 5}
+            ToleratedFailurePercentage: 10
+            ItemBatcher: ${self:custom.itemBatcher.${self:provider.stage}}
             ItemReader:
               Resource: "arn:aws:states:::s3:getObject"
               ReaderConfig:
@@ -113,18 +118,23 @@ stepFunctions:
               ProcessorConfig:
                 Mode: DISTRIBUTED
                 ExecutionType: STANDARD
-              StartAt: InvokeChunkEnqueuer
+              StartAt: InvokeChunkEnqueuerJson
               States:
-                InvokeChunkEnqueuer:
+                InvokeChunkEnqueuerJson:
                   Type: Task
                   Resource: "arn:aws:states:::lambda:invoke"
                   Parameters:
-                    FunctionName:
-                      Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
-                    Payload:
-                      customerId.$: "$$.Execution.Input.customerId"
-                      s3Key.$: "$$.Execution.Input.s3Key"
-                      records.$: "$"
+                    FunctionName: "arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer"
+                    Payload.$: "$"
+                  Retry:
+                    - ErrorEquals:
+                        - Lambda.ServiceException
+                        - Lambda.AWSLambdaException
+                        - Lambda.SdkClientException
+                        - Lambda.ClientExecutionTimeoutException
+                      IntervalSeconds: 2
+                      MaxAttempts: 3
+                      BackoffRate: 2
                   End: true
             Next: SuccessState
 
@@ -153,15 +163,14 @@ resources:
               Statement:
                 - Effect: Allow
                   Action: s3:GetObject
-                  Resource: "arn:aws:s3:::${env:S3_BUCKET_NAME, 'ingestro-bucket'}/*"
+                  Resource: ${self:custom.s3BucketResource.${self:provider.stage}}
           - PolicyName: InvokeChunkEnqueuerPolicy
             PolicyDocument:
               Version: '2012-10-17'
               Statement:
                 - Effect: Allow
                   Action: lambda:InvokeFunction
-                  Resource:
-                    Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
+                  Resource: ${self:custom.fileChunkEnqueuerArn.${self:provider.stage}}
           - PolicyName: DistributedMapExecutionPolicy
             PolicyDocument:
               Version: '2012-10-17'
@@ -179,27 +188,79 @@ resources:
 
   Outputs:
     StateMachineArn:
-      Value:
-        Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+      Value: ${self:custom.stepFunctionArn.${self:provider.stage}}
       Export:
         Name: ${self:service}-${self:provider.stage}-state-machine-arn
 
 custom:
+  region:
+    local: 'eu-central-1'
+    dev: ${env:AWS_REGION, 'eu-central-1'}
+  bucketName:
+    local: 'ingestro-bucket'
+    dev: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
+  awsEndpoint:
+    local: ''
+    dev: ${env:LAMBDA_AWS_ENDPOINT, ''}
+  stepFunctionArn:
+    local: 'arn:aws:states:eu-central-1:000000000000:stateMachine:ingestro-data-orchestrator-local-workflow'
+    dev:
+      Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+  stepFunctionResource:
+    local:
+      - 'arn:aws:states:eu-central-1:000000000000:stateMachine:ingestro-data-orchestrator-local-workflow'
+    dev:
+      - Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
+  sqsQueueUrl:
+    local: 'http://sqs.eu-central-1.localhost.localstack.cloud:4566/000000000000/ingestro-data-processor-local-file-chunk-processing-queue'
+    dev:
+      Fn::ImportValue: 'ingestro-data-processor-dev-FileChunkProcessingQueueUrl'
+  sqsQueueResource:
+    local:
+      - 'arn:aws:sqs:eu-central-1:000000000000:ingestro-data-processor-local-file-chunk-processing-queue'
+    dev:
+      - Fn::ImportValue: 'ingestro-data-processor-dev-FileChunkProcessingQueueArn'
+  fileChunkEnqueuerArn:
+    local: 'arn:aws:lambda:eu-central-1:000000000000:function:ingestro-data-orchestrator-local-fileChunkEnqueuer'
+    dev:
+      Fn::Sub: 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:service}-${self:provider.stage}-fileChunkEnqueuer'
+  s3BucketResource:
+    local:
+      - 'arn:aws:s3:::ingestro-bucket/*'
+    dev:
+      - Fn::Sub: 'arn:aws:s3:::${self:custom.bucketName.${self:provider.stage}}/*'
+  maxConcurrency:
+    local: 2
+    dev: 50
+  itemBatcher:
+    local: {}
+    dev:
+      MaxItemsPerBatch: 1000
+      BatchInput:
+        customerId.$: "$.customerId"
+        s3Key.$: "$.s3Key"
   webpack:
     webpackConfig: webpack.config.cjs
     includeModules: false
   dotenv:
-    path: ../../.env
+    path: ../../.env.${self:provider.stage, 'local'}
+    exclude:
+      - AWS_REGION
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_ENDPOINT
+      - LAMBDA_AWS_ENDPOINT
   localstack:
     stages:
       - local
-    endpoint: http://${env:LOCALSTACK_HOST, 'localhost'}:${env:LOCALSTACK_PORT, 4566}
+    endpoint: http://localhost:4566
     autostart: false
     skipCacheInvalidation: true
     skipEndpointValidation: true
 
 plugins:
   - serverless-dotenv-plugin
+  - ./hooks.cjs
   - serverless-webpack
   - serverless-step-functions
   - serverless-localstack

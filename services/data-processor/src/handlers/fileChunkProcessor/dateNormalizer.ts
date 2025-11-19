@@ -37,6 +37,19 @@ function isDateLike(value: string): boolean {
   );
 }
 
+function normalizeObject(obj: Record<string, unknown>): Record<string, unknown> {
+  const normalized: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (typeof value === "string" && isDateLike(value)) {
+      const normalizedDate = parseAndNormalizeDate(value);
+      normalized[key] = normalizedDate || normalizeDates(value);
+    } else {
+      normalized[key] = normalizeDates(value);
+    }
+  }
+  return normalized;
+}
+
 export function normalizeDates(obj: unknown): unknown {
   if (obj === null || obj === undefined) {
     return obj;
@@ -47,20 +60,7 @@ export function normalizeDates(obj: unknown): unknown {
   }
 
   if (typeof obj === "object") {
-    const normalized: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(obj)) {
-      if (typeof value === "string" && isDateLike(value)) {
-        const normalizedDate = parseAndNormalizeDate(value);
-        if (normalizedDate) {
-          normalized[key] = normalizedDate;
-        } else {
-          normalized[key] = normalizeDates(value);
-        }
-      } else {
-        normalized[key] = normalizeDates(value);
-      }
-    }
-    return normalized;
+    return normalizeObject(obj as Record<string, unknown>);
   }
 
   return obj;

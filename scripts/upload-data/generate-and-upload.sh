@@ -34,8 +34,8 @@ GENERATE_ARGS=""
 if [ $# -eq 0 ]; then
     echo_warn "No arguments provided. Using defaults:"
     echo_warn "  customer_id: test-customer-123"
-    echo_warn "  generate args: --rows 1000 --format csv"
-    GENERATE_ARGS="--rows 1000 --format csv"
+    echo_warn "  generate args: --rows 100 --format csv"
+    GENERATE_ARGS="--rows 100 --format csv"
 elif [[ "$1" == --* ]] || [[ "$1" == -* ]]; then
     # First argument is a flag, so all args are generate args
     GENERATE_ARGS="$@"
@@ -44,8 +44,8 @@ else
     CUSTOMER_ID="$1"
     shift
     if [ $# -eq 0 ]; then
-        echo_warn "No generate arguments provided. Using default: --rows 1000 --format csv"
-        GENERATE_ARGS="--rows 1000 --format csv"
+        echo_warn "No generate arguments provided. Using default: --rows 100 --format csv"
+        GENERATE_ARGS="--rows 100 --format csv"
     else
         GENERATE_ARGS="$@"
     fi
@@ -54,6 +54,7 @@ fi
 # Step 1: Generate test data
 echo_info "Step 1: Generating test data..."
 echo_info "Command: pnpm generate:data $GENERATE_ARGS"
+echo_info "Parsed: customer_id='$CUSTOMER_ID', generate_args='$GENERATE_ARGS'"
 echo ""
 
 cd "$PROJECT_ROOT"
@@ -61,31 +62,42 @@ cd "$PROJECT_ROOT"
 # Get timestamp of most recent file before generation (if any)
 BEFORE_TIMESTAMP=$(stat -c %Y "$PROJECT_ROOT/test-data"/test-data-*.* 2>/dev/null | sort -n | tail -n1 || echo "0")
 
-# Run generate script and show output in real-time
+# Run generate script and capture the file path it returns
 echo ""
-if ! pnpm generate:data $GENERATE_ARGS; then
+# $GENERATE_ARGS will be properly split by bash when unquoted
+# Capture the file path from the FILE_PATH: prefix that the script outputs
+# Use a temp file to capture output while still displaying it
+TEMP_OUTPUT=$(mktemp)
+if ! pnpm generate:data $GENERATE_ARGS 2>&1 | tee "$TEMP_OUTPUT"; then
+    rm -f "$TEMP_OUTPUT"
     exit 1
 fi
-echo ""
+GENERATED_FILE=$(grep -E '^FILE_PATH:' "$TEMP_OUTPUT" | sed 's/^FILE_PATH://' | tail -n1)
+rm -f "$TEMP_OUTPUT"
 
-# Find the most recently created/modified file (should be the one we just generated)
-GENERATED_FILE=$(ls -t "$PROJECT_ROOT/test-data"/test-data-*.* 2>/dev/null | head -n1)
+# If we didn't get a file path from the script output, try to find the most recent file
+if [ -z "$GENERATED_FILE" ] || [ ! -f "$GENERATED_FILE" ]; then
+    echo ""
+    echo_warn "Could not extract file path from script output, trying to find most recent file..."
+    GENERATED_FILE=$(ls -t "$PROJECT_ROOT/test-data"/test-data-*.* 2>/dev/null | head -n1)
 
-# Verify it's actually newer than what we had before
-if [ -n "$GENERATED_FILE" ] && [ -f "$GENERATED_FILE" ]; then
-    FILE_TIMESTAMP=$(stat -c %Y "$GENERATED_FILE" 2>/dev/null || echo "0")
-    if [ "$FILE_TIMESTAMP" -le "$BEFORE_TIMESTAMP" ]; then
-        echo_warn "Warning: Could not confirm new file was created, using most recent file"
+    # Verify it's actually newer than what we had before
+    if [ -n "$GENERATED_FILE" ] && [ -f "$GENERATED_FILE" ]; then
+        FILE_TIMESTAMP=$(stat -c %Y "$GENERATED_FILE" 2>/dev/null || echo "0")
+        if [ "$FILE_TIMESTAMP" -le "$BEFORE_TIMESTAMP" ]; then
+            echo_warn "Warning: Could not confirm new file was created, using most recent file"
+        fi
     fi
 fi
 
 if [ -z "$GENERATED_FILE" ] || [ ! -f "$GENERATED_FILE" ]; then
-    echo "Error: Could not determine generated file path"
-    echo "Please check that the file was created in test-data/ directory"
+    echo_error "Error: Could not determine generated file path"
+    echo_error "Please check that the file was created in test-data/ directory"
     exit 1
 fi
 
-echo_info "Generated file: $GENERATED_FILE"
+echo ""
+echo_info "Using file: $GENERATED_FILE"
 echo ""
 
 # Optional: Start monitoring in background

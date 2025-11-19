@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 
-import { faker } from '@faker-js/faker';
-import { createWriteStream, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { faker } from "@faker-js/faker";
+import { createWriteStream, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from "fs";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Ensure test-data directory exists
-const TEST_DATA_DIR = join(process.cwd(), 'test-data');
+const TEST_DATA_DIR = join(process.cwd(), "test-data");
 mkdirSync(TEST_DATA_DIR, { recursive: true });
 
 /**
@@ -21,18 +21,35 @@ function generateDate(index) {
     // ISO 8601 (keep some)
     () => date.toISOString(),
     // MM/DD/YYYY
-    () => `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`,
+    () =>
+      `${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}/${date.getFullYear()}`,
     // DD-MM-YYYY
-    () => `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`,
+    () =>
+      `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${date.getFullYear()}`,
     // YYYY-MM-DD (date only)
-    () => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    () =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
     // MMM DD, YYYY (e.g., "Dec 25, 2023")
     () => {
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const months = [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+      ];
       return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
     },
     // YYYY/MM/DD
-    () => `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`,
+    () =>
+      `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`,
   ];
 
   // Use index to deterministically select format (ensures variety)
@@ -44,12 +61,12 @@ function generateDate(index) {
  * Add trailing spaces randomly to string values (for testing normalization)
  */
 function addTrailingSpaces(value, index) {
-  if (typeof value !== 'string' || value === null || value === undefined) {
+  if (typeof value !== "string" || value === null || value === undefined) {
     return value;
   }
   // Add trailing spaces to ~30% of string fields
   if (index % 3 === 0 || index % 7 === 0) {
-    const spaces = ' '.repeat(Math.floor(Math.random() * 3) + 1); // 1-3 spaces
+    const spaces = " ".repeat(Math.floor(Math.random() * 3) + 1); // 1-3 spaces
     return value + spaces;
   }
   return value;
@@ -68,7 +85,7 @@ function generateRecord(index) {
   const categoryName = faker.commerce.department();
 
   return {
-    id: `record-${index.toString().padStart(8, '0')}`,
+    id: `record-${index.toString().padStart(8, "0")}`,
     timestamp: generateDate(index),
     created_at: generateDate(index + 100), // Different date field
     updated_at: generateDate(index + 200), // Different date field
@@ -84,11 +101,22 @@ function generateRecord(index) {
       company: addTrailingSpaces(companyName, index + 2),
     },
     transaction: {
-      type: faker.helpers.arrayElement(['purchase', 'refund', 'subscription', 'renewal', 'cancellation']),
+      type: faker.helpers.arrayElement([
+        "purchase",
+        "refund",
+        "subscription",
+        "renewal",
+        "cancellation",
+      ]),
       amount: parseFloat(faker.finance.amount({ min: 10, max: 5000, dec: 2 })),
       currency: faker.finance.currencyCode(),
-      status: faker.helpers.arrayElement(['pending', 'completed', 'failed', 'cancelled']),
-      payment_method: faker.helpers.arrayElement(['credit_card', 'debit_card', 'paypal', 'bank_transfer']),
+      status: faker.helpers.arrayElement(["pending", "completed", "failed", "cancelled"]),
+      payment_method: faker.helpers.arrayElement([
+        "credit_card",
+        "debit_card",
+        "paypal",
+        "bank_transfer",
+      ]),
       transaction_date: generateDate(index + 800), // Another date field
     },
     product: {
@@ -106,15 +134,21 @@ function generateRecord(index) {
       longitude: parseFloat(faker.location.longitude()),
     },
     device: {
-      type: faker.helpers.arrayElement(['mobile', 'desktop', 'tablet']),
-      os: faker.helpers.arrayElement(['iOS', 'Android', 'Windows', 'macOS', 'Linux']),
-      browser: faker.helpers.arrayElement(['Chrome', 'Firefox', 'Safari', 'Edge']),
+      type: faker.helpers.arrayElement(["mobile", "desktop", "tablet"]),
+      os: faker.helpers.arrayElement(["iOS", "Android", "Windows", "macOS", "Linux"]),
+      browser: faker.helpers.arrayElement(["Chrome", "Firefox", "Safari", "Edge"]),
       ip: faker.internet.ip(),
       last_seen: generateDate(index + 1000), // Device last seen date
     },
     metadata: {
-      source: faker.helpers.arrayElement(['web', 'mobile_app', 'api', 'admin_portal']),
-      campaign: faker.helpers.arrayElement(['summer_sale', 'black_friday', 'new_year', 'spring_promo', null]),
+      source: faker.helpers.arrayElement(["web", "mobile_app", "api", "admin_portal"]),
+      campaign: faker.helpers.arrayElement([
+        "summer_sale",
+        "black_friday",
+        "new_year",
+        "spring_promo",
+        null,
+      ]),
       referrer: faker.internet.url(),
       user_agent: faker.internet.userAgent(),
       first_visit: generateDate(index + 1100), // First visit date
@@ -161,7 +195,7 @@ function flattenRecord(record) {
     device_last_seen: record.device.last_seen,
     ip_address: record.device.ip,
     source: record.metadata.source,
-    campaign: record.metadata.campaign || '',
+    campaign: record.metadata.campaign || "",
     first_visit: record.metadata.first_visit,
     last_activity: record.metadata.last_activity,
   };
@@ -177,10 +211,10 @@ async function generateJSON(filename, count) {
   const startTime = Date.now();
   let actualRecordCount = 0;
   // Use highWaterMark: 0 to disable buffering, making writes immediate
-  const stream = createWriteStream(filename, { flags: 'w', highWaterMark: 0 });
+  const stream = createWriteStream(filename, { flags: "w", highWaterMark: 0 });
 
   // Write opening bracket
-  stream.write('[\n');
+  stream.write("[\n");
 
   // Write records
   for (let i = 0; i < count; i++) {
@@ -188,33 +222,36 @@ async function generateJSON(filename, count) {
     const jsonRecord = JSON.stringify(record, null, 2);
 
     // Indent each line of the record
-    const indentedRecord = jsonRecord.split('\n').map((line, idx) => {
-      if (idx === 0) return '  ' + line;
-      return '  ' + line;
-    }).join('\n');
+    const indentedRecord = jsonRecord
+      .split("\n")
+      .map((line, idx) => {
+        if (idx === 0) return "  " + line;
+        return "  " + line;
+      })
+      .join("\n");
 
-    const recordText = indentedRecord + (i < count - 1 ? ',\n' : '\n');
+    const recordText = indentedRecord + (i < count - 1 ? ",\n" : "\n");
 
     // Check if we can write, if not wait for drain
     if (!stream.write(recordText)) {
-      await new Promise((resolve) => stream.once('drain', resolve));
+      await new Promise((resolve) => stream.once("drain", resolve));
     }
 
     actualRecordCount++;
     if ((i + 1) % 10000 === 0) {
-      process.stdout.write(`\r   Progress: ${((i + 1) / count * 100).toFixed(1)}%`);
+      process.stdout.write(`\r   Progress: ${(((i + 1) / count) * 100).toFixed(1)}%`);
     }
   }
 
   process.stdout.write(`\r   Progress: 100.0%\n`);
 
   // Write closing bracket
-  stream.write(']');
+  stream.write("]");
   stream.end();
 
   // Wait for stream to finish before calculating size
   return new Promise((resolve, reject) => {
-    stream.on('finish', () => {
+    stream.on("finish", () => {
       const duration = ((Date.now() - startTime) / 1000).toFixed(2);
       const stats = statSync(filename);
       const sizeBytes = stats.size;
@@ -230,7 +267,7 @@ async function generateJSON(filename, count) {
       console.log(`   📊 Records: ${actualRecordCount.toLocaleString()}`);
       resolve({ sizeBytes, recordCount: actualRecordCount });
     });
-    stream.on('error', reject);
+    stream.on("error", reject);
   });
 }
 
@@ -244,34 +281,36 @@ async function generateCSV(filename, count) {
   const startTime = Date.now();
   let actualRecordCount = 0;
   // Use highWaterMark: 0 to disable buffering, making writes immediate
-  const stream = createWriteStream(filename, { flags: 'w', highWaterMark: 0 });
+  const stream = createWriteStream(filename, { flags: "w", highWaterMark: 0 });
 
   // Write header
   const sampleRecord = flattenRecord(generateRecord(0));
   const headers = Object.keys(sampleRecord);
-  stream.write(headers.join(',') + '\n');
+  stream.write(headers.join(",") + "\n");
 
   // Write records
   for (let i = 0; i < count; i++) {
     const record = generateRecord(i);
     const flatRecord = flattenRecord(record);
-    const row = headers.map(h => {
-      const value = flatRecord[h];
-      // Escape commas and quotes in CSV
-      if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-        return `"${value.replace(/"/g, '""')}"`;
-      }
-      return value;
-    }).join(',');
+    const row = headers
+      .map((h) => {
+        const value = flatRecord[h];
+        // Escape commas and quotes in CSV
+        if (typeof value === "string" && (value.includes(",") || value.includes('"'))) {
+          return `"${value.replace(/"/g, '""')}"`;
+        }
+        return value;
+      })
+      .join(",");
 
     // Check if we can write, if not wait for drain
-    if (!stream.write(row + '\n')) {
-      await new Promise((resolve) => stream.once('drain', resolve));
+    if (!stream.write(row + "\n")) {
+      await new Promise((resolve) => stream.once("drain", resolve));
     }
 
     actualRecordCount++;
     if ((i + 1) % 10000 === 0) {
-      process.stdout.write(`\r   Progress: ${((i + 1) / count * 100).toFixed(1)}%`);
+      process.stdout.write(`\r   Progress: ${(((i + 1) / count) * 100).toFixed(1)}%`);
     }
   }
 
@@ -280,7 +319,7 @@ async function generateCSV(filename, count) {
 
   // Wait for stream to finish before calculating size
   return new Promise((resolve, reject) => {
-    stream.on('finish', () => {
+    stream.on("finish", () => {
       const duration = ((Date.now() - startTime) / 1000).toFixed(2);
       const stats = statSync(filename);
       const sizeBytes = stats.size;
@@ -296,7 +335,7 @@ async function generateCSV(filename, count) {
       console.log(`   📊 Records: ${actualRecordCount.toLocaleString()}`);
       resolve({ sizeBytes, recordCount: actualRecordCount });
     });
-    stream.on('error', reject);
+    stream.on("error", reject);
   });
 }
 
@@ -305,9 +344,10 @@ async function generateCSV(filename, count) {
  */
 function estimateRecordCount(targetSizeMB, format) {
   const sampleRecord = generateRecord(0);
-  const sampleSize = format === 'json'
-    ? Buffer.byteLength(JSON.stringify(sampleRecord, null, 2))
-    : Buffer.byteLength(Object.values(flattenRecord(sampleRecord)).join(','));
+  const sampleSize =
+    format === "json"
+      ? Buffer.byteLength(JSON.stringify(sampleRecord, null, 2))
+      : Buffer.byteLength(Object.values(flattenRecord(sampleRecord)).join(","));
 
   const targetBytes = targetSizeMB * 1024 * 1024;
   const estimatedCount = Math.floor(targetBytes / sampleSize);
@@ -326,7 +366,7 @@ function estimateRecordCount(targetSizeMB, format) {
 function parseArgs() {
   const args = process.argv.slice(2);
   const options = {
-    format: 'json',
+    format: "json",
     output: null,
     rows: null,
     size: null,
@@ -336,24 +376,28 @@ function parseArgs() {
     const arg = args[i];
 
     switch (arg) {
-      case '-f':
-      case '--format':
+      case "-f":
+      case "--format":
         options.format = args[++i];
         break;
-      case '-o':
-      case '--output':
+      case "-o":
+      case "--output":
         options.output = args[++i];
         break;
-      case '-r':
-      case '--rows':
-        options.rows = parseInt(args[++i]);
+      case "-r":
+      case "--rows":
+        options.rows = parseInt(args[++i], 10);
+        if (isNaN(options.rows) || options.rows <= 0) {
+          console.error(`❌ Error: Invalid row count: ${args[i]}`);
+          process.exit(1);
+        }
         break;
-      case '-s':
-      case '--size':
+      case "-s":
+      case "--size":
         options.size = parseFloat(args[++i]);
         break;
-      case '-h':
-      case '--help':
+      case "-h":
+      case "--help":
         printHelp();
         process.exit(0);
       default:
@@ -365,18 +409,18 @@ function parseArgs() {
 
   // Validation
   if (!options.rows && !options.size) {
-    console.error('❌ Error: Must specify either --rows or --size');
+    console.error("❌ Error: Must specify either --rows or --size");
     printHelp();
     process.exit(1);
   }
 
   if (options.rows && options.size) {
-    console.error('❌ Error: Cannot specify both --rows and --size');
+    console.error("❌ Error: Cannot specify both --rows and --size");
     printHelp();
     process.exit(1);
   }
 
-  if (options.format !== 'json' && options.format !== 'csv') {
+  if (options.format !== "json" && options.format !== "csv") {
     console.error(`❌ Error: Format must be 'json' or 'csv', got '${options.format}'`);
     process.exit(1);
   }
@@ -461,36 +505,47 @@ function generateFinalFilename(recordCount, sizeBytes, extension) {
 async function main() {
   const options = parseArgs();
 
-  console.log('🎲 Test Data Generator');
-  console.log('━'.repeat(50));
+  console.log("🎲 Test Data Generator");
+  console.log("━".repeat(50));
 
   // Determine record count
   let recordCount;
   if (options.rows) {
     recordCount = options.rows;
+    console.log(`📊 Requested rows: ${recordCount.toLocaleString()}`);
   } else {
     recordCount = estimateRecordCount(options.size, options.format);
+    console.log(`📊 Estimated rows from size: ${recordCount.toLocaleString()}`);
   }
 
   // If user specified output file, use it directly
   if (options.output) {
-    const result = options.format === 'json'
-      ? await generateJSON(options.output, recordCount)
-      : await generateCSV(options.output, recordCount);
+    const result =
+      options.format === "json"
+        ? await generateJSON(options.output, recordCount)
+        : await generateCSV(options.output, recordCount);
 
     console.log(`\n✨ Success! File created at:\n   ${options.output}\n`);
+    // Print file path on a separate line for script parsing
+    console.log(`FILE_PATH:${options.output}`);
     return options.output;
   }
 
   // Check if a file with the same row count and format already exists
+  // Only reuse if it matches the exact specification (rows or size)
   const rowCountPattern = new RegExp(`^test-data-${recordCount}-rows-.*\\.${options.format}$`);
   try {
     const existingFiles = readdirSync(TEST_DATA_DIR);
     for (const file of existingFiles) {
       if (rowCountPattern.test(file)) {
         const existingFile = join(TEST_DATA_DIR, file);
-        console.log(`\nℹ️  File with ${recordCount} rows (${options.format}) already exists:`);
-        console.log(`   ${existingFile}\n`);
+        console.log(
+          `\nℹ️  File with ${recordCount.toLocaleString()} rows (${options.format}) already exists:`,
+        );
+        console.log(`   ${existingFile}`);
+        console.log(`   Reusing existing file instead of generating a new one.\n`);
+        // Print file path on a separate line for script parsing
+        console.log(`FILE_PATH:${existingFile}`);
         return existingFile;
       }
     }
@@ -498,26 +553,36 @@ async function main() {
     // Ignore errors when checking for existing files
   }
 
+  console.log(
+    `\n📝 No existing file found with ${recordCount.toLocaleString()} rows (${options.format}), generating new file...`,
+  );
+
   // Generate temporary filename first
   const tempFile = join(TEST_DATA_DIR, `temp-${Date.now()}.${options.format}`);
 
   // Generate file
   let result;
   try {
-    if (options.format === 'json') {
+    if (options.format === "json") {
       result = await generateJSON(tempFile, recordCount);
     } else {
       result = await generateCSV(tempFile, recordCount);
     }
 
     // Generate final filename with actual row count and size
-    const finalFilename = generateFinalFilename(result.recordCount, result.sizeBytes, options.format);
+    const finalFilename = generateFinalFilename(
+      result.recordCount,
+      result.sizeBytes,
+      options.format,
+    );
     const finalFile = join(TEST_DATA_DIR, finalFilename);
 
     // Rename file to final name
     renameSync(tempFile, finalFile);
 
     console.log(`\n✨ Success! File created at:\n   ${finalFile}\n`);
+    // Print file path on a separate line for script parsing
+    console.log(`FILE_PATH:${finalFile}`);
     return finalFile;
   } catch (error) {
     // Clean up temp file on error

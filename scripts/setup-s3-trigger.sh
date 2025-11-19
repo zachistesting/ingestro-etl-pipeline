@@ -2,12 +2,21 @@
 
 # Setup S3 event trigger for Lambda in LocalStack
 # This is needed because LocalStack doesn't automatically configure S3->Lambda triggers
+# For non-local stages (dev, prod), Serverless Framework handles S3 triggers automatically
 
 set -e
 
 # Check if S3_TRIGGER is disabled
 if [ "${S3_TRIGGER}" = "false" ]; then
   echo "S3_TRIGGER is set to false. Skipping S3 trigger setup."
+  exit 0
+fi
+
+# Check if this is a local stage (only needed for LocalStack)
+STAGE="${SERVERLESS_STAGE:-local}"
+if [ "$STAGE" != "local" ]; then
+  echo "Stage is '$STAGE', not 'local'. S3 triggers are handled automatically by Serverless Framework."
+  echo "Skipping manual S3 trigger setup."
   exit 0
 fi
 

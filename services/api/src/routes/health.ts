@@ -98,7 +98,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
 
     const [database, s3] = await Promise.all([
       checkDatabase(fastify.pg),
-      checkS3(config.S3_BUCKET_NAME, config.AWS_ENDPOINT),
+      checkS3(config.S3_BUCKET_NAME, config.AWS_ENDPOINT || ""),
     ]);
 
     return buildReadyResponse({ database, s3 }, fastify.log);

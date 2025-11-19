@@ -3,19 +3,16 @@ service: ingestro-data-processor
 provider:
   name: aws
   runtime: nodejs20.x
-  region: ${env:AWS_REGION, 'eu-central-1'}
+  region: ${self:custom.region.${self:provider.stage}, 'eu-central-1'}
   stage: ${opt:stage, 'local'}
+  profile: ${env:AWS_PROFILE, ''}
   environment:
-    AWS_REGION: ${env:AWS_REGION, 'eu-central-1'}
-    # Lambda runs in Docker, so use Docker service names
-    AWS_ENDPOINT: ${env:LAMBDA_AWS_ENDPOINT, 'http://ingestro-localstack:4566'}
-    AWS_ACCESS_KEY_ID: ${env:AWS_ACCESS_KEY_ID, 'test'}
-    AWS_SECRET_ACCESS_KEY: ${env:AWS_SECRET_ACCESS_KEY, 'test'}
-    POSTGRES_HOST: ${env:POSTGRES_SERVICE_NAME, 'ingestro-postgres'}
-    POSTGRES_PORT: ${env:POSTGRES_SERVICE_PORT, '5432'}
-    POSTGRES_DB: ${env:POSTGRES_DB, 'ingestro'}
-    POSTGRES_USER: ${env:POSTGRES_USER, 'postgres'}
-    POSTGRES_PASSWORD: ${env:POSTGRES_PASSWORD, 'postgres'}
+    AWS_ENDPOINT: ${self:custom.awsEndpoint.${self:provider.stage}, ''}
+    POSTGRES_HOST: ${self:custom.postgresHost.${self:provider.stage}, 'ingestro-postgres'}
+    POSTGRES_PORT: ${self:custom.postgresPort.${self:provider.stage}, '5432'}
+    POSTGRES_DB: ${self:custom.postgresDb.${self:provider.stage}, 'ingestro'}
+    POSTGRES_USER: ${self:custom.postgresUser.${self:provider.stage}, 'postgres'}
+    POSTGRES_PASSWORD: ${self:custom.postgresPassword.${self:provider.stage}, 'postgres'}
 
 functions:
   fileChunkProcessor:
@@ -34,7 +31,7 @@ resources:
     FileChunkProcessingQueue:
       Type: AWS::SQS::Queue
       Properties:
-        QueueName: ${self:service}-${self:provider.stage}-file-chunk-processing-queue
+        QueueName: ${self:custom.queueName.${self:provider.stage}}
         VisibilityTimeout: 600
         RedrivePolicy:
           maxReceiveCount: 3
@@ -44,7 +41,7 @@ resources:
     FileChunkProcessingDeadLetterQueue:
       Type: AWS::SQS::Queue
       Properties:
-        QueueName: ${self:service}-${self:provider.stage}-file-chunk-processing-dead-letter-queue
+        QueueName: ${self:custom.deadLetterQueueName.${self:provider.stage}}
         MessageRetentionPeriod: 1209600
 
   Outputs:
@@ -67,19 +64,48 @@ resources:
         Name: ${self:service}-${self:provider.stage}-FileChunkProcessorLambdaArn
 
 custom:
+  region:
+    local: 'eu-central-1'
+    dev: ${env:AWS_REGION, 'eu-central-1'}
+  awsEndpoint:
+    local: ''
+    dev: ${env:LAMBDA_AWS_ENDPOINT, ''}
+  postgresHost:
+    local: 'ingestro-postgres'
+    dev: ${env:POSTGRES_HOST, 'ingestrodb.c188ccoemu9t.eu-central-1.rds.amazonaws.com'}
+  postgresPort:
+    local: '5432'
+    dev: ${env:POSTGRES_PORT, '5432'}
+  postgresDb:
+    local: 'ingestro'
+    dev: ${env:POSTGRES_DB, 'ingestrodb'}
+  postgresUser:
+    local: 'postgres'
+    dev: ${env:POSTGRES_USER, 'postgres'}
+  postgresPassword:
+    local: 'postgres'
+    dev: ${env:POSTGRES_PASSWORD, 'postgres'}
+  queueName:
+    local: 'ingestro-data-processor-local-file-chunk-processing-queue'
+    dev: '${self:service}-${self:provider.stage}-file-chunk-processing-queue'
+  deadLetterQueueName:
+    local: 'ingestro-data-processor-local-file-chunk-processing-dead-letter-queue'
+    dev: '${self:service}-${self:provider.stage}-file-chunk-processing-dead-letter-queue'
   webpack:
     webpackConfig: webpack.config.cjs
     includeModules: false
   dotenv:
-    path: ../../.env
+    path: ../../.env.${self:provider.stage, 'local'}
     exclude:
-      - POSTGRES_HOST
-      - POSTGRES_PORT
       - AWS_ENDPOINT
+      - AWS_REGION
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - LAMBDA_AWS_ENDPOINT
   localstack:
     stages:
       - local
-    endpoint: http://${env:LOCALSTACK_HOST, 'localhost'}:${env:LOCALSTACK_PORT, 4566}
+    endpoint: http://localhost:4566
     autostart: false
     skipCacheInvalidation: true
     skipEndpointValidation: true
@@ -88,3 +114,4 @@ plugins:
   - serverless-dotenv-plugin
   - serverless-webpack
   - serverless-localstack
+
