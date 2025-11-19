@@ -36,7 +36,7 @@ function createTestApp(): FastifyInstance {
     POSTGRES_DB: "test",
     POSTGRES_USER: "test",
     POSTGRES_PASSWORD: "test",
-    AWS_REGION: "us-east-1",
+    AWS_REGION: "eu-central-1",
     AWS_ENDPOINT: "http://localhost:4566",
     AWS_ACCESS_KEY_ID: "test",
     AWS_SECRET_ACCESS_KEY: "test",

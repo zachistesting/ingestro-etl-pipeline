@@ -1,9 +1,9 @@
-import { createLogger } from "@ingestro/logger";
-import type { Handler, SQSEvent } from "aws-lambda";
-import { insertBadRecords, insertRecords } from "./database";
-import { parseSQSMessageBody } from "./sqsRecordProcessor";
+import { createLogger } from '@ingestro/logger';
+import type { Handler, SQSEvent } from 'aws-lambda';
+import { insertBadRecords, insertRecords } from './database';
+import { parseSQSMessageBody } from './sqsRecordProcessor';
 
-const logger = createLogger("data-processor:handler");
+const logger = createLogger('data-processor:handler');
 
 interface ProcessingResult {
   statusCode: number;
@@ -17,7 +17,7 @@ export const handler: Handler<SQSEvent, ProcessingResult> = async (event) => {
     requestId: event.Records[0]?.messageId,
   });
 
-  batchLogger.info("Processing SQS batch event");
+  batchLogger.info('Processing SQS batch event');
 
   const allRecords: Record<string, unknown>[] = [];
   const parseErrors: Array<{ messageId: string; reason: string }> = [];
@@ -40,16 +40,21 @@ export const handler: Handler<SQSEvent, ProcessingResult> = async (event) => {
         messageId: record.messageId,
         reason: error instanceof Error ? error.message : String(error),
       });
-      batchLogger.error({ messageId: record.messageId, error }, "Failed to parse SQS message");
+      batchLogger.error(
+        { messageId: record.messageId, error },
+        'Failed to parse SQS message'
+      );
     }
   }
 
   if (parseErrors.length > 0) {
     batchLogger.error(
       { parseErrors, errorCount: parseErrors.length },
-      "Failed to parse some SQS messages",
+      'Failed to parse some SQS messages'
     );
-    throw new Error(`Failed to parse ${parseErrors.length} of ${event.Records.length} messages`);
+    throw new Error(
+      `Failed to parse ${parseErrors.length} of ${event.Records.length} messages`
+    );
   }
 
   const validatedRecords: Record<string, unknown>[] = [];
@@ -60,13 +65,17 @@ export const handler: Handler<SQSEvent, ProcessingResult> = async (event) => {
   }> = [];
 
   for (const record of allRecords) {
-    if (typeof record === "object" && record !== null && !Array.isArray(record)) {
+    if (
+      typeof record === 'object' &&
+      record !== null &&
+      !Array.isArray(record)
+    ) {
       validatedRecords.push(record);
     } else {
       failedRecords.push({
         record,
-        error: "Invalid record format",
-        errorType: "VALIDATION_ERROR",
+        error: 'Invalid record format',
+        errorType: 'VALIDATION_ERROR',
       });
     }
   }
@@ -79,7 +88,11 @@ export const handler: Handler<SQSEvent, ProcessingResult> = async (event) => {
       totalInserted = await insertRecords(validatedRecords, customerId, s3Key);
     }
     if (failedRecords.length > 0) {
-      totalBadRecords = await insertBadRecords(failedRecords, customerId, s3Key);
+      totalBadRecords = await insertBadRecords(
+        failedRecords,
+        customerId,
+        s3Key
+      );
     }
 
     batchLogger.info(
@@ -89,12 +102,12 @@ export const handler: Handler<SQSEvent, ProcessingResult> = async (event) => {
         totalRecords: allRecords.length,
         messageCount: event.Records.length,
       },
-      "Successfully processed all SQS messages",
+      'Successfully processed all SQS messages'
     );
   } catch (error) {
     batchLogger.error(
       { error, recordCount: allRecords.length },
-      "Failed to insert records into database",
+      'Failed to insert records into database'
     );
     throw error;
   }

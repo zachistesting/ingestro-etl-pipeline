@@ -20,7 +20,7 @@ const postgresSchema = z.object({
 });
 
 const awsSchema = z.object({
-  AWS_REGION: z.string().default("us-east-1"),
+  AWS_REGION: z.string().default("eu-central-1"),
   AWS_ENDPOINT: z.string().default("http://localhost:4566"),
   AWS_ACCESS_KEY_ID: z.string().default("test"),
   AWS_SECRET_ACCESS_KEY: z.string().default("test"),

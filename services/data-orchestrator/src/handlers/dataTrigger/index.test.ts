@@ -13,13 +13,13 @@ vi.mock("@ingestro/aws", () => ({
   })),
 }));
 
-const STEP_FUNCTION_ARN = "arn:aws:states:us-east-1:123456789012:stateMachine:test-workflow";
+const STEP_FUNCTION_ARN = "arn:aws:states:eu-central-1:123456789012:stateMachine:test-workflow";
 
 function createS3Record(key: string, bucket = "test-bucket"): S3EventRecord {
   return {
     eventVersion: "2.1",
     eventSource: "aws:s3",
-    awsRegion: "us-east-1",
+    awsRegion: "eu-central-1",
     eventTime: "2025-01-01T00:00:00.000Z",
     eventName: "ObjectCreated:Put",
     userIdentity: { principalId: "test-principal" },

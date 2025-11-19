@@ -3,15 +3,15 @@ service: ingestro-data-orchestrator
 provider:
   name: aws
   runtime: nodejs20.x
-  region: ${env:AWS_REGION, 'us-east-1'}
+  region: ${env:AWS_REGION, 'eu-central-1'}
   stage: ${opt:stage, 'local'}
   environment:
     STEP_FUNCTION_ARN:
       Fn::Sub: 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${self:service}-${self:provider.stage}-workflow'
-    SQS_QUEUE_URL: ${env:SQS_QUEUE_URL, 'http://sqs.us-east-1.localhost.localstack.cloud:4566/000000000000/ingestro-data-processor-local-file-chunk-processing-queue'}
+    SQS_QUEUE_URL: ${env:SQS_QUEUE_URL, 'http://sqs.eu-central-1.localhost.localstack.cloud:4566/000000000000/ingestro-data-processor-local-file-chunk-processing-queue'}
     S3_BUCKET_NAME: ${env:S3_BUCKET_NAME, 'ingestro-bucket'}
     AWS_ENDPOINT: ${env:LAMBDA_AWS_ENDPOINT, 'http://ingestro-localstack:4566'}
-    AWS_REGION: ${env:AWS_REGION, 'us-east-1'}
+    AWS_REGION: ${env:AWS_REGION, 'eu-central-1'}
     AWS_ACCESS_KEY_ID: ${env:AWS_ACCESS_KEY_ID, 'test'}
     AWS_SECRET_ACCESS_KEY: ${env:AWS_SECRET_ACCESS_KEY, 'test'}
   iam:

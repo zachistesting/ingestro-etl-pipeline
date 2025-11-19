@@ -2,7 +2,7 @@ service: ingestro-infrastructure
 
 provider:
   name: aws
-  region: ${env:AWS_REGION, 'us-east-1'}
+  region: ${env:AWS_REGION, 'eu-central-1'}
   stage: ${opt:stage, 'local'}
 
 resources:

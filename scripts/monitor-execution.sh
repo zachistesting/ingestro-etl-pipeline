@@ -6,7 +6,7 @@
 set -e
 
 ENDPOINT="${AWS_ENDPOINT:-http://localhost:4566}"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 DURATION="${1:-30}"
 
 # Colors

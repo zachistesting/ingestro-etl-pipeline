@@ -16,8 +16,8 @@ function createSQSRecord(body: string): SQSRecord {
     messageAttributes: {},
     md5OfBody: "test-md5",
     eventSource: "aws:sqs",
-    eventSourceARN: "arn:aws:sqs:us-east-1:123456789012:test-queue",
-    awsRegion: "us-east-1",
+    eventSourceARN: "arn:aws:sqs:eu-central-1:123456789012:test-queue",
+    awsRegion: "eu-central-1",
   };
 }
 

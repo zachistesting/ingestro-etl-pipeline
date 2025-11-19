@@ -150,7 +150,7 @@ Copy `.env.example` to `.env`
 - `POSTGRES_SERVICE_PORT` - Docker service port (default: 5432)
 
 **AWS/LocalStack:**
-- `AWS_REGION` - AWS region (default: `us-east-1`)
+- `AWS_REGION` - AWS region (default: `eu-central-1`)
 - `AWS_ACCESS_KEY_ID` - Access key (default: `test` for LocalStack)
 - `AWS_SECRET_ACCESS_KEY` - Secret key (default: `test` for LocalStack)
 - `S3_BUCKET_NAME` - S3 bucket name (default: `ingestro-bucket`)

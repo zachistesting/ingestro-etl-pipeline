@@ -3,10 +3,10 @@ service: ingestro-data-processor
 provider:
   name: aws
   runtime: nodejs20.x
-  region: ${env:AWS_REGION, 'us-east-1'}
+  region: ${env:AWS_REGION, 'eu-central-1'}
   stage: ${opt:stage, 'local'}
   environment:
-    AWS_REGION: ${env:AWS_REGION, 'us-east-1'}
+    AWS_REGION: ${env:AWS_REGION, 'eu-central-1'}
     # Lambda runs in Docker, so use Docker service names
     AWS_ENDPOINT: ${env:LAMBDA_AWS_ENDPOINT, 'http://ingestro-localstack:4566'}
     AWS_ACCESS_KEY_ID: ${env:AWS_ACCESS_KEY_ID, 'test'}

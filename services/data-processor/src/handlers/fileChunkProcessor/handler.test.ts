@@ -41,8 +41,8 @@ function createSQSEvent(records: Array<{ body: string; messageId: string }>): SQ
       messageAttributes: {},
       md5OfBody: "md5",
       eventSource: "aws:sqs",
-      eventSourceARN: "arn:aws:sqs:us-east-1:123456789012:queue",
-      awsRegion: "us-east-1",
+      eventSourceARN: "arn:aws:sqs:eu-central-1:123456789012:queue",
+      awsRegion: "eu-central-1",
     })),
   };
 }
@@ -52,7 +52,7 @@ function createMockContext(): Context {
     callbackWaitsForEmptyEventLoop: false,
     functionName: "test-function",
     functionVersion: "1",
-    invokedFunctionArn: "arn:aws:lambda:us-east-1:123456789012:function:test",
+    invokedFunctionArn: "arn:aws:lambda:eu-central-1:123456789012:function:test",
     memoryLimitInMB: "128",
     awsRequestId: "test-request-id",
     logGroupName: "test-log-group",

@@ -6,7 +6,7 @@
 set -e
 
 ENDPOINT="${AWS_ENDPOINT:-http://localhost:4566}"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 STATE_MACHINE_NAME="${1:-ingestro-data-orchestrator-local-workflow}"
 
 # Colors

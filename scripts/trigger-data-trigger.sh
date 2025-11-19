@@ -7,7 +7,7 @@
 set -e
 
 ENDPOINT="${AWS_ENDPOINT:-http://localhost:4566}"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 BUCKET_NAME="${S3_BUCKET_NAME:-ingestro-bucket}"
 LAMBDA_NAME="${LAMBDA_NAME:-ingestro-data-orchestrator-local-dataTrigger}"
 MONITOR_DURATION="${2:-60}"

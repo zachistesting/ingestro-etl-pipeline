@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 ENDPOINT="${AWS_ENDPOINT:-http://localhost:4566}"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 BUCKET_NAME="${S3_BUCKET_NAME:-ingestro-bucket}"
 
 # Resource names

@@ -36,7 +36,7 @@ services:
     environment:
       SERVICES: s3,sqs,lambda,cloudformation,iam,logs,stepfunctions
       DEBUG: 0
-      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-eu-central-1}
       GATEWAY_LISTEN: 0.0.0.0:${LOCALSTACK_PORT:-4566}
       # Lambda container lifecycle: 0 = remove immediately after execution (no warm starts)
       LAMBDA_KEEPALIVE_MS: ${LAMBDA_KEEPALIVE_MS:-0}
@@ -66,7 +66,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-ingestro}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_REGION: ${AWS_REGION:-eu-central-1}
       AWS_ENDPOINT: http://localstack:${LOCALSTACK_PORT:-4566}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
